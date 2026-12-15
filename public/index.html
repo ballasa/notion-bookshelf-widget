@@ -9,14 +9,15 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     body { background: transparent; padding: 16px; color: #37352f; overflow-x: hidden; }
     
-    /* Barra superiore con titolo e menu a tendina per ordinare */
-    .controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-    .controls h2 { font-size: 18px; font-weight: 700; }
+    /* Intestazione annuale con anno grande a sinistra, statistiche discrete e menu a destra */
+    .year-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+    .year-left { display: flex; align-items: baseline; gap: 12px; }
+    .year-title { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+    .year-meta { font-size: 12px; color: #787774; }
     select { padding: 4px 10px; border-radius: 6px; border: 1px solid #e0e0e0; font-size: 13px; background: #fff; cursor: pointer; }
 
     /* Contenitore di ogni singolo anno */
     .year-section { margin-bottom: 32px; }
-    .year-title { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
     
     /* Mensola orizzontale dove poggiano i libri */
     .shelf-row {
@@ -64,10 +65,6 @@
       padding: 6px 0;
     }
 
-    /* Statistiche sotto ogni mensola */
-    .year-stats { font-size: 12px; color: #787774; margin-top: 6px; display: flex; gap: 14px; }
-    .year-stats strong { color: #37352f; font-size: 14px; }
-
     /* Card fluttuante che mostra la copertina frontale al passaggio del mouse */
     #preview-card {
       position: fixed;
@@ -95,16 +92,6 @@
   </style>
 </head>
 <body>
-  <div class="controls">
-    <h2>shelf of years</h2>
-    <select id="sortSelect" onchange="renderShelves()">
-      <option value="default">Ordine inserimento</option>
-      <option value="title">Ordine alfabetico (A-Z)</option>
-      <option value="pages">Spessore (Pagine)</option>
-      <option value="color">Colore costina</option>
-    </select>
-  </div>
-
   <!-- JavaScript inserirà dinamicamente gli scaffali divisi per anno -->
   <div id="shelves-container">Caricamento libreria da Notion...</div>
 
@@ -117,6 +104,7 @@
 
   <script>
     let allBooks = [];
+    let currentSort = 'default';
     const preview = document.getElementById('preview-card');
 
     // 1. Scarica i libri dal backend (/api/books) all'avvio della pagina
@@ -130,30 +118,52 @@
       }
     }
 
+    // Aggiorna il criterio di ordinamento e ridisegna gli scaffali
+    function handleSortChange(value) {
+      currentSort = value;
+      renderShelves();
+    }
+
     // 2. Disegna gli scaffali sullo schermo
     function renderShelves() {
       const container = document.getElementById('shelves-container');
-      const sortBy = document.getElementById('sortSelect').value;
       container.innerHTML = '';
 
       // Trova tutti gli anni presenti nei libri e li ordina dal più recente
       const years = [...new Set(allBooks.map(b => b.year))].sort((a, b) => b.localeCompare(a));
 
-      years.forEach(year => {
+      years.forEach((year, yearIndex) => {
         // Filtra i libri di quell'anno
         let books = allBooks.filter(b => b.year === year);
 
         // Applica l'ordinamento scelto nel menu a tendina
-        if (sortBy === 'title') books.sort((a, b) => a.title.localeCompare(b.title));
-        if (sortBy === 'pages') books.sort((a, b) => b.pages - a.pages);
-        if (sortBy === 'color') books.sort((a, b) => a.color.localeCompare(b.color));
+        if (currentSort === 'title') books.sort((a, b) => a.title.localeCompare(b.title));
+        if (currentSort === 'pages') books.sort((a, b) => b.pages - a.pages);
+        if (currentSort === 'color') books.sort((a, b) => a.color.localeCompare(b.color));
 
         // Calcola il totale delle pagine lette in quell'anno
         const totalPages = books.reduce((sum, b) => sum + b.pages, 0);
 
         const section = document.createElement('div');
         section.className = 'year-section';
-        section.innerHTML = `<div class="year-title">${year}</div>`;
+
+        // Intestazione con anno in grande, riepilogo discreto accanto e selettore ordinamento sul primo scaffale
+        const header = document.createElement('div');
+        header.className = 'year-header';
+        header.innerHTML = `
+          <div class="year-left">
+            <span class="year-title">${year}</span>
+            <span class="year-meta">${books.length} libri · ${totalPages.toLocaleString('it-IT')} pagine</span>
+          </div>
+          ${yearIndex === 0 ? `
+            <select onchange="handleSortChange(this.value)">
+              <option value="default" ${currentSort === 'default' ? 'selected' : ''}>Ordine inserimento</option>
+              <option value="title" ${currentSort === 'title' ? 'selected' : ''}>Ordine alfabetico (A-Z)</option>
+              <option value="pages" ${currentSort === 'pages' ? 'selected' : ''}>Spessore (Pagine)</option>
+              <option value="color" ${currentSort === 'color' ? 'selected' : ''}>Colore costina</option>
+            </select>
+          ` : ''}
+        `;
 
         const row = document.createElement('div');
         row.className = 'shelf-row';
@@ -203,13 +213,8 @@
           row.appendChild(spine);
         });
 
-        // Aggiunge il riepilogo numerico sotto la mensola
-        const stats = document.createElement('div');
-        stats.className = 'year-stats';
-        stats.innerHTML = `<span><strong>${books.length}</strong> libri</span> <span>Pagine: <strong>${totalPages.toLocaleString('it-IT')}</strong></span>`;
-
+        section.appendChild(header);
         section.appendChild(row);
-        section.appendChild(stats);
         container.appendChild(section);
       });
     }

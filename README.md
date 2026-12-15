@@ -5,7 +5,7 @@ Widget web dinamico progettato per essere incorporato in Notion tramite blocco E
 ## Funzionalità principali
 
 - **Sincronizzazione con Notion:** recupera automaticamente dal database tutti i volumi contrassegnati come `Letto`.
-- **Suddivisione per anno:** raggruppa e ordina le letture in scaffali annuali.
+- **Suddivisione per anno:** raggruppa e ordina le letture in scaffali annuali con intestazione dedicata e riepilogo sintetico di libri e pagine accanto all'anno.
 - **Dimensioni dinamiche:** calcola lo spessore di ogni costina in proporzione al numero di pagine del libro.
 - **Gestione avanzata dei colori:** supporta sia una palette di nomi predefiniti (`Rosa`, `Salvia`, `Ottanio`, `Bordeaux`, ...) sia qualsiasi codice esadecimale (`#HEX`), adattando automaticamente il contrasto del testo in base alla luminosità dello sfondo.
 - **Anteprima copertina:** mostra una scheda con copertina, autore e numero di pagine al passaggio del cursore su una costina.
@@ -40,8 +40,8 @@ Il database deve includere le seguenti proprietà:
 ### 3. Deploy su Vercel
 1. Importare il repository su [Vercel](https://vercel.com).
 2. Nella sezione **Environment Variables**, configurare le seguenti chiavi:
-   - `NOTION_TOKEN`: il token segreto dell'integrazione Notion.
-   - `NOTION_DATABASE_ID`: l'identificativo di 32 caratteri del database.
+  - `NOTION_TOKEN`: il token segreto dell'integrazione Notion.
+  - `NOTION_DATABASE_ID`: l'identificativo di 32 caratteri del database.
 3. Avviare il deploy e copiare l'URL pubblico generato.
 
 ### 4. Integrazione in Notion
