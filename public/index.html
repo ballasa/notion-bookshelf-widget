@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bookshelf - Notion Widget</title>
+  <style>
+    /* Reset base e font uguale a quello di Notion */
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { background: transparent; padding: 16px; color: #37352f; overflow-x: hidden; }
+    
+    /* Barra superiore con titolo e menu a tendina per ordinare */
+    .controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .controls h2 { font-size: 18px; font-weight: 700; }
+    select { padding: 4px 10px; border-radius: 6px; border: 1px solid #e0e0e0; font-size: 13px; background: #fff; cursor: pointer; }
+
+    /* Contenitore di ogni singolo anno */
+    .year-section { margin-bottom: 32px; }
+    .year-title { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+    
+    /* Mensola orizzontale dove poggiano i libri */
+    .shelf-row {
+      display: flex;
+      align-items: flex-end; /* Allinea tutti i libri alla base della mensola */
+      gap: 2px;
+      overflow-x: auto; /* Permette di scorrere orizzontalmente se ci sono tanti libri */
+      padding: 40px 10px 0 10px;
+      border-bottom: 2px solid #37352f; /* Linea della mensola */
+      min-height: 210px;
+    }
+    .shelf-row::-webkit-scrollbar { height: 5px; }
+    .shelf-row::-webkit-scrollbar-thumb { background: #ddd; border-radius: 4px; }
+
+    /* Singola costina del libro */
+    .spine {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 2px 2px 0 0;
+      cursor: pointer;
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+      box-shadow: inset -2px 0 4px rgba(0,0,0,0.08), 1px 0 2px rgba(0,0,0,0.05);
+      flex-shrink: 0;
+      user-select: none;
+    }
+    /* Effetto sollevamento quando si passa sopra con il mouse */
+    .spine:hover {
+      transform: translateY(-10px) scale(1.04);
+      z-index: 20;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+    }
+    /* Testo verticale sulla costina */
+    .spine-title {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      max-height: 90%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 6px 0;
+    }
+
+    /* Statistiche sotto ogni mensola */
+    .year-stats { font-size: 12px; color: #787774; margin-top: 6px; display: flex; gap: 14px; }
+    .year-stats strong { color: #37352f; font-size: 14px; }
+
+    /* Card fluttuante che mostra la copertina frontale al passaggio del mouse */
+    #preview-card {
+      position: fixed;
+      pointer-events: none; /* Evita che la card interferisca con il cursore */
+      background: #ffffff;
+      border: 1px solid #ececec;
+      border-radius: 8px;
+      padding: 10px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.16);
+      display: none;
+      width: 150px;
+      z-index: 999;
+      text-align: center;
+    }
+    #preview-card img {
+      width: 100%;
+      height: 185px;
+      object-fit: cover;
+      border-radius: 4px;
+      margin-bottom: 8px;
+      background: #f5f5f5;
+    }
+    #preview-card .p-title { font-size: 12px; font-weight: 700; line-height: 1.25; margin-bottom: 3px; }
+    #preview-card .p-author { font-size: 11px; color: #787774; }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <h2>shelf of years</h2>
+    <select id="sortSelect" onchange="renderShelves()">
+      <option value="default">Ordine inserimento</option>
+      <option value="title">Ordine alfabetico (A-Z)</option>
+      <option value="pages">Spessore (Pagine)</option>
+      <option value="color">Colore costina</option>
+    </select>
+  </div>
+
+  <!-- JavaScript inserirà dinamicamente gli scaffali divisi per anno -->
+  <div id="shelves-container">Caricamento libreria da Notion...</div>
+
+  <!-- Riquadro anteprima copertina (nascosto finché non si passa sopra a un libro) -->
+  <div id="preview-card">
+    <img id="p-img" src="" alt="Copertina" />
+    <div class="p-title" id="p-title"></div>
+    <div class="p-author" id="p-author"></div>
+  </div>
+
+  <script>
+    let allBooks = [];
+    const preview = document.getElementById('preview-card');
+
+    // 1. Scarica i libri dal backend (/api/books) all'avvio della pagina
+    async function loadBooks() {
+      try {
+        const res = await fetch('/api/books');
+        allBooks = await res.json();
+        renderShelves();
+      } catch (err) {
+        document.getElementById('shelves-container').innerText = 'Errore nel caricamento dei libri.';
+      }
+    }
+
+    // 2. Disegna gli scaffali sullo schermo
+    function renderShelves() {
+      const container = document.getElementById('shelves-container');
+      const sortBy = document.getElementById('sortSelect').value;
+      container.innerHTML = '';
+
+      // Trova tutti gli anni presenti nei libri e li ordina dal più recente
+      const years = [...new Set(allBooks.map(b => b.year))].sort((a, b) => b.localeCompare(a));
+
+      years.forEach(year => {
+        // Filtra i libri di quell'anno
+        let books = allBooks.filter(b => b.year === year);
+
+        // Applica l'ordinamento scelto nel menu a tendina
+        if (sortBy === 'title') books.sort((a, b) => a.title.localeCompare(b.title));
+        if (sortBy === 'pages') books.sort((a, b) => b.pages - a.pages);
+        if (sortBy === 'color') books.sort((a, b) => a.color.localeCompare(b.color));
+
+        // Calcola il totale delle pagine lette in quell'anno
+        const totalPages = books.reduce((sum, b) => sum + b.pages, 0);
+
+        const section = document.createElement('div');
+        section.className = 'year-section';
+        section.innerHTML = `<div class="year-title">${year}</div>`;
+
+        const row = document.createElement('div');
+        row.className = 'shelf-row';
+
+        // Crea l'elemento HTML per ogni singola costina
+        books.forEach((book, idx) => {
+          const spine = document.createElement('div');
+          spine.className = 'spine';
+          
+          // Calcola larghezza in base alle pagine (min 20px, max 44px) e varia leggermente l'altezza per realismo
+          const width = Math.max(20, Math.min(44, Math.round(book.pages / 14)));
+          const height = 148 + ((book.title.length * 7 + idx * 3) % 24);
+
+          spine.style.width = `${width}px`;
+          spine.style.height = `${height}px`;
+          spine.style.backgroundColor = book.color;
+          spine.style.color = book.isDark ? '#ffffff' : '#2c2c2c';
+
+          spine.innerHTML = `<span class="spine-title">${book.title}</span>`;
+
+          // Mostra la card con la copertina vera quando il mouse si muove sulla costina
+          spine.addEventListener('mousemove', (e) => {
+            document.getElementById('p-title').innerText = book.title;
+            document.getElementById('p-author').innerText = `${book.author} · ${book.pages}p`;
+            const img = document.getElementById('p-img');
+            
+            if (book.cover) {
+              img.src = book.cover;
+              img.style.display = 'block';
+            } else {
+              img.style.display = 'none';
+            }
+
+            preview.style.display = 'block';
+            // Posiziona la card vicino al cursore evitando che esca dai bordi dello schermo
+            const x = Math.min(window.innerWidth - 170, e.clientX + 15);
+            const y = Math.max(10, e.clientY - 120);
+            preview.style.left = `${x}px`;
+            preview.style.top = `${y}px`;
+          });
+
+          // Nasconde la card quando il mouse esce dalla costina
+          spine.addEventListener('mouseleave', () => {
+            preview.style.display = 'none';
+          });
+
+          row.appendChild(spine);
+        });
+
+        // Aggiunge il riepilogo numerico sotto la mensola
+        const stats = document.createElement('div');
+        stats.className = 'year-stats';
+        stats.innerHTML = `<span><strong>${books.length}</strong> libri</span> <span>Pagine: <strong>${totalPages.toLocaleString('it-IT')}</strong></span>`;
+
+        section.appendChild(row);
+        section.appendChild(stats);
+        container.appendChild(section);
+      });
+    }
+
+    // Avvia tutto al caricamento della pagina
+    loadBooks();
+  </script>
+</body>
+</html>

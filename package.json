@@ -1,0 +1,8 @@
+{
+  "name": "notion-bookshelf-widget",
+  "version": "1.0.0",
+  "description": "Widget libreria dinamico per Notion con costine dei libri personalizzabili",
+  "dependencies": {
+    "@notionhq/client": "^2.2.15"
+  }
+}
